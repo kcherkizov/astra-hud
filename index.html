@@ -1242,5 +1242,429 @@ versionLabel.textContent=
 }
 </script>
 
+<style>
+:root{
+--bg:#030609;
+--card:#0b1420;
+}
+body:not(.day){
+background:radial-gradient(
+ellipse at top,#101e30,#030609 65%);
+background-attachment:fixed;
+}
+header{
+border-bottom:1px solid #389cff44;
+margin-bottom:10px;
+}
+.brand{
+font-style:italic;
+letter-spacing:1.5px;
+text-shadow:0 0 18px var(--accent);
+}
+.tile,.card,#roadInfo{
+border:1px solid #8298ae22;
+background:linear-gradient(
+145deg,var(--card),var(--bg));
+box-shadow:0 4px 15px #0002;
+}
+.tile{padding:9px 4px}
+.tile strong{font-size:21px}
+.primary{
+box-shadow:0 0 18px #389cff33;
+}
+#arc,#needle{
+filter:drop-shadow(0 0 5px var(--accent));
+}
+#speed{
+font-variant-numeric:tabular-nums;
+}
+#dashboard svg{
+max-height:32dvh;
+}
+#roadInfo{padding:8px 12px}
+#outsideTemp{margin:5px 0}
+.music{padding:12px}
+nav{
+backdrop-filter:blur(20px);
+}
+nav button span svg{
+width:24px;height:24px;
+}
+.blackHero{
+position:relative;
+overflow:hidden;
+border-radius:18px;
+min-height:100px;
+padding:15px;
+border:1px solid #389cff44;
+background:linear-gradient(
+120deg,#07101c,#152a40);
+}
+.blackHero img{
+width:100%;
+display:block;
+border-radius:12px;
+margin-top:12px;
+}
+.blackHero small{
+letter-spacing:3px;
+color:var(--accent);
+}
+.blackHero h3{
+margin:8px 0;
+font-style:italic;
+color:white!important;
+}
+.logActions{
+display:flex;
+gap:8px;
+margin-top:10px;
+}
+.logActions button{
+padding:8px 12px;
+font-size:12px;
+}
+#restoreTrip{
+margin:10px 0;
+padding:12px;
+background:var(--card);
+border-radius:12px;
+}
+#restoreTrip button{
+margin:5px;
+}
+@media(orientation:portrait){
+#dashboard .stats{
+gap:6px;
+}
+#dashboard .actions{
+margin:8px 0;
+}
+#dashboard .card{
+margin:8px 0;
+}
+}
+@media(orientation:landscape){
+#dashboard svg{
+max-height:65dvh;
+}
+}
+</style>
+
+<script>
+document.querySelector('.brand').innerHTML=
+'ASTRA PERFORMANCE<br>'+
+'<small style="font-size:10px;letter-spacing:4px">'+
+'BLACK EDITION</small>';
+
+const iconPaths={
+dashboard:'<path d="M3 19a10 10 0 1 1 18 0"/><path d="m12 14 5-6"/><circle cx="12" cy="14" r="1"/>',
+performance:'<path d="m13 2-9 12h7l-1 8 10-12h-8z"/>',
+history:'<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h8"/>',
+garage:'<path d="m4 10 2-5h12l2 5M3 11h18v8H3zM5 19v2M19 19v2M6 15h2M16 15h2"/>',
+settings:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/>'
+};
+
+Object.keys(iconPaths).forEach(id=>{
+let el=$('nav-'+id);
+if(!el)return;
+el.querySelector('span').innerHTML=
+'<svg viewBox="0 0 24 24" fill="none" '+
+'stroke="currentColor" stroke-width="1.8" '+
+'stroke-linecap="round" stroke-linejoin="round">'+
+iconPaths[id]+'</svg>';
+});
+
+const hero=document.createElement('div');
+hero.className='blackHero';
+hero.innerHTML=`
+<small>PERSONAL GARAGE</small>
+<h3>ASTRA J • BLACK EDITION</h3>
+<div style="color:#a9bed5">
+Sports Tourer · 1.4 Turbo · 2014
+</div>
+<img src="astra.jpg" alt="Моя Astra"
+onerror="this.hidden=true">
+`;
+
+$('garage').querySelector('.card').replaceWith(hero);
+
+const splash=document.getElementById('splash');
+splash.innerHTML=`
+<b style="font-size:48px">ASTRA</b>
+<div style="letter-spacing:6px;color:#389cff">
+BLACK EDITION
+</div>
+<img src="astra.jpg"
+style="width:85vw;max-width:500px;
+border-radius:15px;margin-top:25px"
+onerror="this.hidden=true">
+<p style="letter-spacing:4px">
+PERFORMANCE
+</p>
+`;
+
+function savePendingTrip(){
+if(watch===null||!started||
+demoTimer!==null)return;
+
+write('astraPendingTrip',{
+km,max,
+elapsed:seconds()*1000,
+date:new Date().toISOString()
+});
+}
+
+setInterval(savePendingTrip,3000);
+
+document.addEventListener(
+'visibilitychange',()=>{
+if(document.hidden)savePendingTrip();
+});
+
+window.addEventListener(
+'pagehide',savePendingTrip);
+
+const oldStopBlack=stopGPS;
+
+stopGPS=function(){
+oldStopBlack();
+if(saved||seconds()<=10){
+localStorage.removeItem('astraPendingTrip');
+}
+};
+
+const pending=read('astraPendingTrip',null);
+
+if(pending&&pending.elapsed>10000){
+const restore=document.createElement('div');
+restore.id='restoreTrip';
+
+restore.innerHTML=`
+<b>Незавершённая поездка</b>
+<p>${Number(pending.km).toFixed(2)} км</p>
+<button class="primary"
+id="resumePending">Восстановить</button>
+<button id="discardPending">Удалить</button>
+`;
+
+$('dashboard').prepend(restore);
+
+$('resumePending').onclick=()=>{
+if(watch!==null||demoTimer!==null){
+alert('Сначала останови текущую поездку');
+return;
+}
+km=Number(pending.km)||0;
+max=Number(pending.max)||0;
+elapsed=Number(pending.elapsed)||0;
+saved=false;
+update();
+restore.remove();
+};
+
+$('discardPending').onclick=()=>{
+localStorage.removeItem('astraPendingTrip');
+restore.remove();
+};
+}
+
+const oldRenderGarage=renderGarage;
+
+renderGarage=function(){
+oldRenderGarage();
+
+let entries=[
+...car.fuel.map((x,i)=>({
+...x,index:i,group:'fuel'
+})),
+...car.service.map((x,i)=>({
+...x,index:i,group:'service'
+}))
+].sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+document.querySelectorAll('.garageEntry')
+.forEach((node,i)=>{
+let item=entries[i];
+if(!item)return;
+
+let actions=document.createElement('div');
+actions.className='logActions';
+
+let edit=document.createElement('button');
+edit.textContent='Изменить';
+edit.onclick=()=>editGarageEntry(
+item.group,item.index);
+
+let del=document.createElement('button');
+del.textContent='Удалить';
+del.style.color='#ff5555';
+
+del.onclick=()=>{
+if(!confirm('Удалить запись?'))return;
+car[item.group].splice(item.index,1);
+saveCar();
+};
+
+actions.append(edit,del);
+node.appendChild(actions);
+});
+};
+
+function editGarageEntry(group,index){
+let entry=car[group][index];
+
+let m=prompt('Пробег, км',entry.mileage);
+if(m===null)return;
+
+let c=prompt('Стоимость, ₽',entry.cost);
+if(c===null)return;
+
+if(!m.trim()||!c.trim()||
+!Number.isFinite(Number(m))||
+!Number.isFinite(Number(c))||
+Number(m)<0||Number(c)<0){
+alert('Некорректные данные');
+return;
+}
+
+let changed={...entry,
+mileage:Number(m),
+cost:Number(c)};
+
+if(group==='fuel'){
+let l=prompt('Литры',entry.liters);
+if(l===null)return;
+if(!Number.isFinite(Number(l))||
+Number(l)<=0){
+alert('Некорректное количество');
+return;
+}
+changed.liters=Number(l);
+}else{
+let n=prompt('Комментарий',entry.note||'');
+if(n===null)return;
+changed.note=n;
+}
+
+car[group][index]=changed;
+car.mileage=Math.max(
+car.mileage,changed.mileage);
+saveCar();
+}
+
+renderGarage();
+
+const backupCard=document.createElement('div');
+backupCard.className='card';
+
+backupCard.innerHTML=`
+<h3>Резервная копия</h3>
+<p><small>
+Гараж, поездки, рекорды и настройки.
+</small></p>
+<button class="primary"
+onclick="backupAstra()">
+Сохранить копию
+</button>
+<button onclick="$('astraImport').click()">
+Восстановить данные
+</button>
+<input id="astraImport" type="file"
+accept=".json,application/json" hidden>
+`;
+
+$('settings').appendChild(backupCard);
+
+const backupKeys=[
+'astraGarage','astraTrips',
+'astraSettings','astraRecord',
+'astraAddresses'
+];
+
+function backupAstra(){
+let data={version:6,values:{}};
+
+backupKeys.forEach(k=>{
+data.values[k]=read(k,null);
+});
+
+let blob=new Blob(
+[JSON.stringify(data,null,2)],
+{type:'application/json'});
+
+let url=URL.createObjectURL(blob);
+let a=document.createElement('a');
+a.href=url;
+a.download='astra-backup.json';
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+
+$('astraImport').onchange=async function(){
+let file=this.files[0];
+if(!file)return;
+
+try{
+if(file.size>5000000)throw Error();
+
+let data=JSON.parse(await file.text());
+if(data.version!==6||!data.values||
+typeof data.values!=='object')throw Error();
+
+let g=data.values.astraGarage;
+let t=data.values.astraTrips;
+let s=data.values.astraSettings;
+let r=data.values.astraRecord;
+let a=data.values.astraAddresses;
+
+if(g&&(!Array.isArray(g.fuel)||
+!Array.isArray(g.service)||
+!Number.isFinite(g.mileage)||
+!Number.isFinite(g.oilInterval)))throw Error();
+
+if(t&&!Array.isArray(t))throw Error();
+if(s&&(typeof s!=='object'||Array.isArray(s)))
+throw Error();
+if(r!==null&&!Number.isFinite(r))throw Error();
+if(a&&(typeof a.home!=='string'||
+typeof a.work!=='string'))throw Error();
+
+if(watch!==null||demoTimer!==null){
+alert('Сначала останови GPS и демо');
+return;
+}
+
+if(!confirm(
+'Заменить текущие данные резервной копией?'
+))return;
+
+for(let k of backupKeys){
+if(data.values[k]!==undefined&&
+data.values[k]!==null){
+if(!write(k,data.values[k]))throw Error();
+}
+}
+
+location.reload();
+
+}catch(e){
+alert('Не удалось восстановить копию');
+}
+};
+
+let icon=document.createElement('link');
+icon.rel='apple-touch-icon';
+icon.href='icon.png';
+document.head.appendChild(icon);
+
+document.title='ASTRA BLACK';
+
+if(versionLabel){
+versionLabel.textContent=
+'ASTRA HUD PRO • BLACK EDITION V6.0';
+}
+</script>
+
 </body>
 </html>
