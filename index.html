@@ -2761,33 +2761,205 @@ versionLabel.textContent=
 <script>
 (function(){
 
-let autoBusy = false;
+const START_SPEED = 5;
+const STOP_TIME = 300000;
 
-async function autoStartGPS(){
-    if(document.hidden || autoBusy) return;
-    if(watch !== null || demoTimer !== null) return;
+let moving = 0;
+let stoppedAt = 0;
+let seenFix = 0;
+let active = false;
+let busy = false;
+let lastAttempt = 0;
 
-    autoBusy = true;
+document.querySelectorAll(
+'button[onclick="startGPS()"],button[onclick="stopGPS()"]'
+).forEach(b => b.remove());
 
-    try {
-        await startGPS();
-    } catch(e) {
-        console.warn('GPS:', e);
-    } finally {
-        autoBusy = false;
-    }
+document.title = 'ASTRA AUTO DRIVE V10';
+
+const version = document.querySelector('#settings p small');
+
+if(version){
+version.textContent =
+'ASTRA BLACK EDITION • V10.0 AUTO DRIVE';
 }
 
-setTimeout(autoStartGPS, 1500);
+const indicator = document.createElement('div');
 
-window.addEventListener('pageshow', () => {
-    setTimeout(autoStartGPS, 1000);
-});
+indicator.style.cssText =
+'text-align:center;padding:12px;margin:10px 0;border:1px solid #ff3545;border-radius:12px;font-weight:bold;color:#ff3545';
 
-document.addEventListener('visibilitychange', () => {
-    if(!document.hidden){
-        autoStartGPS();
-    }
+indicator.textContent = 'AUTO • Поиск GPS';
+
+document.getElementById('gauge').appendChild(indicator);
+
+const oldAuto = document.getElementById('autoStatus');
+
+if(oldAuto) oldAuto.style.display = 'none';
+
+async function connectGPS(){
+
+if(document.hidden || busy ||
+demoTimer !== null) return;
+
+if(watch !== null){
+
+if(Date.now()-lastAttempt < 30000) return;
+
+if(lastFix && Date.now()-lastFix < 20000) return;
+
+navigator.geolocation.clearWatch(watch);
+watch = null;
+prev = null;
+
+}
+
+busy = true;
+lastAttempt = Date.now();
+
+try{
+await startGPS();
+}catch(e){
+console.warn('AUTO GPS',e);
+}finally{
+busy = false;
+}
+
+}
+
+setInterval(()=>{
+
+if(document.hidden || demoTimer !== null) return;
+
+if(watch === null){
+connectGPS();
+return;
+}
+
+if(!lastFix || Date.now()-lastFix > 20000){
+
+stoppedAt = 0;
+moving = 0;
+
+indicator.textContent = 'AUTO • Поиск GPS';
+
+connectGPS();
+return;
+
+}
+
+if(lastFix === seenFix) return;
+
+seenFix = lastFix;
+
+if(!prev || prev.coords.accuracy > 30){
+
+stoppedAt = 0;
+moving = 0;
+return;
+
+}
+
+let speed = currentSpeed;
+
+if(!Number.isFinite(speed)){
+stoppedAt = 0;
+moving = 0;
+return;
+}
+
+if(!active){
+
+if(speed >= START_SPEED){
+moving++;
+}else{
+moving = 0;
+}
+
+if(moving >= 3){
+
+resetTrip();
+started = Date.now();
+
+active = true;
+stoppedAt = 0;
+
+indicator.textContent = 'AUTO • Поездка началась';
+
+}else{
+
+started = 0;
+elapsed = 0;
+km = 0;
+max = 0;
+saved = true;
+
+indicator.textContent = 'AUTO • Ожидание движения';
+
+}
+
+update();
+return;
+
+}
+
+if(speed > 2){
+
+stoppedAt = 0;
+
+indicator.textContent = 'AUTO • Поездка активна';
+
+}else{
+
+if(!stoppedAt) stoppedAt = Date.now();
+
+let remaining = Math.max(
+0,Math.ceil((STOP_TIME-(Date.now()-stoppedAt))/1000)
+);
+
+indicator.textContent =
+'AUTO • Остановка '+remaining+' сек.';
+
+if(Date.now()-stoppedAt >= STOP_TIME){
+
+elapsed += started ?
+Math.max(0,stoppedAt-started) : 0;
+
+started = 0;
+
+if(!saved) saveTrip();
+
+localStorage.removeItem('astraPendingTrip');
+
+active = false;
+moving = 0;
+stoppedAt = 0;
+
+indicator.textContent = 'AUTO • Поездка сохранена';
+
+update();
+
+}
+
+}
+
+},1000);
+
+setTimeout(connectGPS,1000);
+
+window.addEventListener('pageshow',connectGPS);
+
+document.addEventListener('visibilitychange',()=>{
+
+if(!document.hidden){
+
+stoppedAt = 0;
+moving = 0;
+
+connectGPS();
+
+}
+
 });
 
 })();
