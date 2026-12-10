@@ -2173,5 +2173,591 @@ versionLabel.textContent=
 })();
 </script>
 
+<style>
+#smartClock{
+font-size:19px;
+font-weight:700;
+color:var(--accent);
+margin-right:12px;
+font-variant-numeric:tabular-nums;
+}
+.smartStats{
+display:grid;
+grid-template-columns:repeat(3,1fr);
+gap:7px;
+margin:12px 0;
+}
+.smartStats strong{
+display:block;
+font-size:22px;
+margin:8px 0;
+}
+.smartMap{
+width:100%;
+height:260px;
+background:#080d16;
+border-radius:14px;
+margin:10px 0;
+}
+.smartLabel{
+color:var(--muted);
+font-size:12px;
+}
+.smartInput{
+width:100%!important;
+padding:12px;
+margin:8px 0;
+background:var(--bg);
+color:var(--fg);
+border:1px solid #8298ae55;
+border-radius:10px;
+}
+#autoStatus{
+text-align:center;
+font-size:12px;
+color:var(--accent);
+margin:6px 0;
+}
+</style>
+
+<script>
+(function(){
+
+const smart=read('astraSmart',{
+auto:false,
+consumption:9,
+fuelPrice:65,
+insurance:'',
+serviceDate:''
+});
+
+function saveSmart(){
+write('astraSmart',smart);
+}
+
+// Часы
+const clock=document.createElement('div');
+clock.id='smartClock';
+
+document.querySelector('header')
+.insertBefore(clock,
+document.querySelector('header button'));
+
+function updateClock(){
+clock.textContent=new Date()
+.toLocaleTimeString('ru-RU',{
+hour:'2-digit',minute:'2-digit'
+});
+}
+
+updateClock();
+setInterval(updateClock,1000);
+
+// Настройки SMART DRIVE
+const smartCard=document.createElement('div');
+smartCard.className='card';
+
+smartCard.innerHTML=`
+<h3>SMART DRIVE</h3>
+<div class="setting">
+Автостарт поездки
+<input id="smartAuto" type="checkbox">
+</div>
+<small>
+Работает при открытом приложении
+после разрешения GPS.
+</small>
+<p>Расход топлива, л/100 км</p>
+<input class="smartInput"
+id="smartConsumption" type="number"
+min="1" max="50" step="0.1">
+<p>Цена бензина, ₽/л</p>
+<input class="smartInput"
+id="smartFuelPrice" type="number"
+min="0" step="0.1">
+<button class="primary"
+id="smartSave" style="width:100%">
+Сохранить настройки
+</button>
+`;
+
+$('settings').appendChild(smartCard);
+
+$('smartAuto').checked=smart.auto;
+$('smartConsumption').value=smart.consumption;
+$('smartFuelPrice').value=smart.fuelPrice;
+
+$('smartSave').onclick=()=>{
+let c=Number($('smartConsumption').value);
+let p=Number($('smartFuelPrice').value);
+
+if(!Number.isFinite(c)||c<=0||c>50||
+!Number.isFinite(p)||p<=0){
+alert('Проверь расход и цену топлива');
+return;
+}
+
+smart.auto=$('smartAuto').checked;
+smart.consumption=c;
+smart.fuelPrice=p;
+saveSmart();
+configureAuto();
+renderSmartStats();
+alert('Настройки сохранены');
+};
+
+// Автоматическое начало поездки
+let autoWatch=null;
+let movingFixes=0;
+
+const autoStatus=document.createElement('div');
+autoStatus.id='autoStatus';
+
+$('gauge').appendChild(autoStatus);
+
+function stopAutoWatch(){
+if(autoWatch!==null){
+navigator.geolocation.clearWatch(autoWatch);
+autoWatch=null;
+}
+movingFixes=0;
+}
+
+function configureAuto(){
+stopAutoWatch();
+
+if(!smart.auto){
+autoStatus.textContent='';
+return;
+}
+
+if(!navigator.geolocation)return;
+
+autoStatus.textContent='AUTO • Ожидание движения';
+
+autoWatch=navigator.geolocation.watchPosition(p=>{
+
+if(watch!==null||demoTimer!==null||
+document.hidden){
+movingFixes=0;
+return;
+}
+
+let c=p.coords;
+
+if(c.accuracy<=30&&
+Number.isFinite(c.speed)&&
+c.speed*3.6>=8){
+movingFixes++;
+}else{
+movingFixes=0;
+}
+
+if(movingFixes>=3){
+movingFixes=0;
+startGPS();
+}
+
+},()=>{
+autoStatus.textContent='AUTO • Нет GPS';
+},{
+enableHighAccuracy:true,
+maximumAge:0,
+timeout:20000
+});
+}
+
+const originalStopV9=stopGPS;
+let autoPausedUntil=0;
+
+stopGPS=function(){
+originalStopV9();
+autoPausedUntil=Date.now()+60000;
+movingFixes=0;
+};
+
+const originalStartV9=startGPS;
+
+startGPS=function(){
+if(Date.now()<autoPausedUntil&&movingFixes>=3){
+return;
+}
+return originalStartV9();
+};
+
+// Запись маршрута
+let routePoints=read('astraPendingRoute',[]);
+let lastRouteTimestamp=0;
+
+setInterval(()=>{
+if(watch===null||!prev||
+demoTimer!==null||document.hidden)return;
+
+if(Date.now()-lastFix>10000||
+prev.coords.accuracy>30)return;
+
+if(prev.timestamp===lastRouteTimestamp)return;
+
+if(currentSpeed===null||currentSpeed<3)return;
+
+lastRouteTimestamp=prev.timestamp;
+
+routePoints.push([
+Number(prev.coords.latitude.toFixed(5)),
+Number(prev.coords.longitude.toFixed(5))
+]);
+
+if(routePoints.length>3000){
+routePoints=routePoints.filter((p,i)=>i%2===0);
+}
+
+if(routePoints.length%5===0){
+write('astraPendingRoute',routePoints);
+}
+
+},2000);
+
+window.addEventListener('pagehide',()=>{
+if(watch!==null){
+write('astraPendingRoute',routePoints);
+}
+});
+
+const resetV9=resetTrip;
+
+resetTrip=function(){
+resetV9();
+routePoints=[];
+write('astraPendingRoute',[]);
+};
+
+const saveTripV9=saveTrip;
+
+saveTrip=function(){
+if(saved)return;
+
+const previous=trips[0];
+
+saveTripV9();
+
+if(trips[0]!==previous&&saved){
+trips[0].timestamp=Date.now();
+trips[0].route=routePoints.slice();
+
+trips[0].fuelCost=
+Number((km/100*
+smart.consumption*
+smart.fuelPrice).toFixed(2));
+
+write('astraTrips',trips);
+
+routePoints=[];
+write('astraPendingRoute',[]);
+renderHistory();
+}
+};
+
+// Статистика поездок
+const analytics=document.createElement('div');
+analytics.className='card';
+
+analytics.innerHTML=`
+<h3>Статистика пробега</h3>
+<div class="smartStats">
+<div class="tile">
+<small>СЕГОДНЯ</small>
+<strong id="smartDay">0</strong>
+<small>км</small>
+</div>
+<div class="tile">
+<small>7 ДНЕЙ</small>
+<strong id="smartWeek">0</strong>
+<small>км</small>
+</div>
+<div class="tile">
+<small>МЕСЯЦ</small>
+<strong id="smartMonth">0</strong>
+<small>км</small>
+</div>
+</div>
+<small>Расчётные затраты за месяц</small>
+<h2 id="smartMonthCost">0 ₽</h2>
+`;
+
+$('history').querySelector('h2').after(analytics);
+
+function tripDate(t){
+if(t.timestamp)return new Date(t.timestamp);
+
+let match=String(t.date||'').match(
+/(\d{2})\.(\d{2})\.(\d{4})/
+);
+
+if(!match)return new Date(NaN);
+
+return new Date(
+Number(match[3]),
+Number(match[2])-1,
+Number(match[1])
+);
+}
+
+function renderSmartStats(){
+let now=new Date();
+
+let day=new Date(
+now.getFullYear(),
+now.getMonth(),
+now.getDate()
+);
+
+let week=new Date(day);
+week.setDate(week.getDate()-6);
+
+let month=new Date(
+now.getFullYear(),
+now.getMonth(),1
+);
+
+let sum=from=>trips
+.filter(t=>tripDate(t)>=from)
+.reduce((s,t)=>s+Number(t.km||0),0);
+
+$('smartDay').textContent=sum(day).toFixed(1);
+$('smartWeek').textContent=sum(week).toFixed(1);
+$('smartMonth').textContent=sum(month).toFixed(1);
+
+let cost=trips
+.filter(t=>tripDate(t)>=month)
+.reduce((s,t)=>s+Number(
+t.fuelCost??(
+Number(t.km||0)/100*
+smart.consumption*
+smart.fuelPrice
+)),0);
+
+$('smartMonthCost').textContent=
+Math.round(cost).toLocaleString('ru-RU')+' ₽';
+}
+
+// Схема пройденного маршрута
+function showTripRoute(t,node){
+
+let points=t.route||[];
+
+if(points.length<2){
+alert('Для этой поездки маршрут не записан');
+return;
+}
+
+let existing=node.querySelector('.smartMap');
+
+if(existing){
+existing.remove();
+return;
+}
+
+const canvas=document.createElement('canvas');
+canvas.className='smartMap';
+canvas.width=700;
+canvas.height=500;
+
+node.appendChild(canvas);
+
+let ctx=canvas.getContext('2d');
+
+let lats=points.map(p=>p[0]);
+let lons=points.map(p=>p[1]);
+
+let minLat=Math.min(...lats);
+let maxLat=Math.max(...lats);
+let minLon=Math.min(...lons);
+let maxLon=Math.max(...lons);
+
+let cos=Math.cos(
+(minLat+maxLat)/2*Math.PI/180
+);
+
+let dx=Math.max(
+(maxLon-minLon)*cos,0.000001
+);
+
+let dy=Math.max(
+maxLat-minLat,0.000001
+);
+
+let scale=Math.min(620/dx,420/dy);
+
+function xy(p){
+return [
+350+(p[1]-(minLon+maxLon)/2)*cos*scale,
+250-(p[0]-(minLat+maxLat)/2)*scale
+];
+}
+
+ctx.fillStyle='#080d16';
+ctx.fillRect(0,0,700,500);
+
+ctx.strokeStyle='#ffffff0c';
+
+for(let i=0;i<700;i+=35){
+ctx.beginPath();
+ctx.moveTo(i,0);
+ctx.lineTo(i,500);
+ctx.stroke();
+}
+
+for(let i=0;i<500;i+=35){
+ctx.beginPath();
+ctx.moveTo(0,i);
+ctx.lineTo(700,i);
+ctx.stroke();
+}
+
+ctx.strokeStyle='#ff303d';
+ctx.lineWidth=5;
+ctx.lineJoin='round';
+ctx.lineCap='round';
+ctx.beginPath();
+
+points.forEach((p,i)=>{
+let [x,y]=xy(p);
+if(i===0)ctx.moveTo(x,y);
+else ctx.lineTo(x,y);
+});
+
+ctx.stroke();
+
+function marker(p,color){
+let [x,y]=xy(p);
+ctx.fillStyle=color;
+ctx.beginPath();
+ctx.arc(x,y,9,0,Math.PI*2);
+ctx.fill();
+}
+
+marker(points[0],'#45e88b');
+marker(points[points.length-1],'#ffffff');
+
+ctx.fillStyle='#8298ae';
+ctx.font='20px sans-serif';
+ctx.fillText('ASTRA • GPS ROUTE',20,30);
+}
+
+const renderHistoryV9=renderHistory;
+
+renderHistory=function(){
+renderHistoryV9();
+renderSmartStats();
+
+$('trips').querySelectorAll('.trip')
+.forEach((node,i)=>{
+
+let t=trips[i];
+if(!t)return;
+
+let cost=document.createElement('p');
+cost.style.color='var(--accent)';
+
+let amount=t.fuelCost??(
+Number(t.km||0)/100*
+smart.consumption*
+smart.fuelPrice
+);
+
+cost.textContent='Топливо ≈ '+
+Math.round(amount)+' ₽';
+
+node.appendChild(cost);
+
+if(t.route&&t.route.length>1){
+let button=document.createElement('button');
+button.textContent='Показать маршрут';
+button.onclick=()=>showTripRoute(t,node);
+node.appendChild(button);
+}
+
+});
+};
+
+// Напоминания
+const reminder=document.createElement('div');
+reminder.className='card';
+
+reminder.innerHTML=`
+<h3>📅 Напоминания</h3>
+<p>Окончание ОСАГО</p>
+<input class="smartInput"
+id="smartInsurance" type="date">
+<p>Следующее ТО</p>
+<input class="smartInput"
+id="smartServiceDate" type="date">
+<button class="primary"
+id="smartSaveDates">Сохранить даты</button>
+<div id="smartReminders"></div>
+`;
+
+$('garage').appendChild(reminder);
+
+$('smartInsurance').value=smart.insurance;
+$('smartServiceDate').value=smart.serviceDate;
+
+function renderReminders(){
+let list=$('smartReminders');
+list.replaceChildren();
+
+[
+['ОСАГО',smart.insurance],
+['ТО',smart.serviceDate]
+].forEach(([name,date])=>{
+
+if(!date)return;
+
+let today=new Date();
+today.setHours(0,0,0,0);
+
+let days=Math.round(
+(new Date(date+'T00:00:00')-today)/86400000
+);
+
+let p=document.createElement('p');
+
+p.textContent=name+': '+(
+days<0?'Срок прошёл':
+days===0?'Сегодня':
+'Осталось '+days+' дн.'
+);
+
+p.style.color=days<=14
+?'#ff4545':'var(--accent)';
+
+list.appendChild(p);
+});
+}
+
+$('smartSaveDates').onclick=()=>{
+smart.insurance=$('smartInsurance').value;
+smart.serviceDate=$('smartServiceDate').value;
+saveSmart();
+renderReminders();
+};
+
+// Резервная копия
+if(!backupKeys.includes('astraSmart')){
+backupKeys.push('astraSmart');
+}
+
+renderHistory();
+renderReminders();
+configureAuto();
+
+document.title='ASTRA SMART DRIVE V9';
+
+versionLabel.textContent=
+'ASTRA BLACK EDITION • V9.0 SMART DRIVE';
+
+})();
+</script>
+
 </body>
 </html>
