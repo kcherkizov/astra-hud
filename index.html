@@ -2759,13 +2759,38 @@ versionLabel.textContent=
 })();
 </script>
 <script>
-window.addEventListener('load', () => {
-    setTimeout(() => {
-        if (watch === null && demoTimer === null) {
-            startGPS();
-        }
-    }, 4000);
+(function(){
+
+let autoBusy = false;
+
+async function autoStartGPS(){
+    if(document.hidden || autoBusy) return;
+    if(watch !== null || demoTimer !== null) return;
+
+    autoBusy = true;
+
+    try {
+        await startGPS();
+    } catch(e) {
+        console.warn('GPS:', e);
+    } finally {
+        autoBusy = false;
+    }
+}
+
+setTimeout(autoStartGPS, 1500);
+
+window.addEventListener('pageshow', () => {
+    setTimeout(autoStartGPS, 1000);
 });
+
+document.addEventListener('visibilitychange', () => {
+    if(!document.hidden){
+        autoStartGPS();
+    }
+});
+
+})();
 </script>
 </body>
 </html>
