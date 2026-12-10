@@ -378,5 +378,208 @@ $('status').textContent='Ожидание GPS';
 applyTheme();
 displaySpeed(null);
 </script>
+  
+<style>
+#demoBadge{
+position:fixed;top:55px;left:50%;
+transform:translateX(-50%);
+background:#ffad32;color:#000;
+padding:8px 18px;border-radius:10px;
+font-weight:bold;z-index:20
+}
+#demoBadge[hidden]{display:none}
+#nightHUD{display:none}
+body.superHUD #dashboard,
+body.superHUD #controls,
+body.superHUD header,
+body.superHUD #status,
+body.superHUD footer,
+body.superHUD #history,
+body.superHUD #exitHUD{display:none}
+body.superHUD{background:#000;color:#fff}
+body.superHUD #nightHUD{
+display:flex;flex-direction:column;
+align-items:center;justify-content:center;
+min-height:85dvh
+}
+#bigSpeed{
+font-size:clamp(100px,35vw,260px);
+font-weight:800;color:#72caff;
+transform:scaleX(-1)
+}
+#bigUnit{
+color:#72caff;transform:scaleX(-1);
+letter-spacing:5px
+}
+#nightExit{margin-top:25px;opacity:.4}
+#extraControls{margin-top:12px}
+body.hud #extraControls,
+body.superHUD #extraControls{display:none}
+</style>
+
+<div id="demoBadge" hidden>DEMO • ТЕСТ</div>
+
+<div id="nightHUD">
+<div id="bigSpeed">—</div>
+<div id="bigUnit">КМ/Ч</div>
+<button id="nightExit" onclick="nightMode()">
+Выйти из HUD
+</button>
+</div>
+
+<div id="extraControls">
+<button onclick="toggleDemo()" id="demoButton">
+⚡ Демо-режим
+</button>
+<button onclick="nightMode()">
+☾ Ночной HUD
+</button>
+<button onclick="testSound()">
+♫ Проверка звука
+</button>
+<p><small>OPC PERFORMANCE • V3.0</small></p>
+</div>
+
+<script>
+let demoTimer=null;
+let demoSpeed=0;
+let demoDirection=1;
+
+const originalDisplaySpeed=displaySpeed;
+
+displaySpeed=function(v){
+originalDisplaySpeed(v);
+$('bigSpeed').textContent=
+v===null?'—':Math.round(v);
+
+$('bigSpeed').style.color=
+v!==null&&v>Number($('limit').value)
+?'#ff4545':'#72caff';
+};
+
+function toggleDemo(){
+if(demoTimer!==null){
+clearInterval(demoTimer);
+demoTimer=null;
+$('demoBadge').hidden=true;
+$('demoButton').textContent='⚡ Демо-режим';
+$('status').textContent='GPS OFFLINE';
+displaySpeed(null);
+return;
+}
+
+stopGPS();
+demoSpeed=0;
+demoDirection=1;
+$('demoBadge').hidden=false;
+$('demoButton').textContent='■ Выключить демо';
+$('status').textContent='DEMO MODE';
+
+demoTimer=setInterval(()=>{
+demoSpeed+=demoDirection*3;
+if(demoSpeed>=140)demoDirection=-1;
+if(demoSpeed<=0)demoDirection=1;
+displaySpeed(demoSpeed);
+},100);
+}
+
+const originalStartGPS=startGPS;
+
+startGPS=function(){
+if(demoTimer!==null)toggleDemo();
+return originalStartGPS();
+};
+
+const originalStopGPS=stopGPS;
+
+stopGPS=function(){
+if(demoTimer!==null)toggleDemo();
+return originalStopGPS();
+};
+
+function nightMode(){
+document.body.classList.toggle('superHUD');
+}
+
+async function testSound(){
+try{
+const A=window.AudioContext||
+window.webkitAudioContext;
+if(!A)return;
+audio=audio||new A();
+await audio.resume();
+lastBeep=0;
+beep();
+}catch(e){}
+}
+
+const brightnessInput=
+document.querySelector('input[type=range]');
+
+function saveSettings(){
+try{
+localStorage.setItem('astraSettings',
+JSON.stringify({
+limit:$('limit').value,
+sound:$('sound').checked,
+theme:$('theme').value,
+brightness:brightnessInput.value
+}));
+}catch(e){}
+}
+
+try{
+let settings=JSON.parse(
+localStorage.getItem('astraSettings')||'{}'
+);
+
+if(settings.limit!==undefined)
+$('limit').value=settings.limit;
+
+if(settings.sound!==undefined)
+$('sound').checked=settings.sound;
+
+if(settings.theme)
+$('theme').value=settings.theme;
+
+if(settings.brightness){
+brightnessInput.value=settings.brightness;
+$('gauge').style.opacity=settings.brightness/100;
+}
+
+applyTheme();
+}catch(e){}
+
+['limit','sound','theme'].forEach(id=>{
+$(id).addEventListener('change',saveSettings);
+});
+
+brightnessInput.addEventListener('input',()=>{
+saveSettings();
+$('nightHUD').style.opacity=
+brightnessInput.value/100;
+});
+
+setTimeout(()=>{
+if(watch!==null||demoTimer!==null)return;
+let n=0;
+let animation=setInterval(()=>{
+if(watch!==null||demoTimer!==null){
+clearInterval(animation);
+return;
+}
+n++;
+let v=n<=24?n*10:(48-n)*10;
+displaySpeed(Math.max(0,v));
+if(n>=48){
+clearInterval(animation);
+displaySpeed(null);
+}
+},35);
+},2100);
+
+document.querySelector('footer').hidden=true;
+</script>
+
 </body>
 </html>
