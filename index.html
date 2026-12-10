@@ -1884,5 +1884,294 @@ versionLabel.textContent=
 'ASTRA BLACK EDITION • V7.0';
 </script>
 
+<style>
+.music{display:none!important}
+
+#dashboard svg{
+max-height:27dvh;
+}
+
+#dashboard .tile{
+padding:7px 4px!important;
+}
+
+#dashboard .stats{
+gap:6px;
+margin:5px 0;
+}
+
+#dashboard .actions{
+margin:7px 0;
+}
+
+#dashboard .actions button{
+padding:11px 5px;
+}
+
+#status{
+margin:8px 0;
+}
+
+header{
+padding:5px 0;
+margin-bottom:5px;
+}
+
+#roadInfo{
+padding:7px 12px;
+}
+
+body{
+padding-bottom:calc(95px + env(safe-area-inset-bottom));
+}
+
+.serviceProgress{
+height:7px;
+background:#8298ae33;
+border-radius:10px;
+overflow:hidden;
+margin:10px 0;
+}
+
+.serviceProgress div{
+height:100%;
+border-radius:10px;
+background:var(--accent);
+}
+
+.serviceRow{
+padding:12px 0;
+border-bottom:1px solid #8298ae33;
+}
+
+#nightDrive{
+display:none;
+position:fixed;
+inset:0;
+background:#000;
+color:#c82b35;
+z-index:45;
+flex-direction:column;
+align-items:center;
+justify-content:center;
+}
+
+body.nightDrive #nightDrive{
+display:flex;
+}
+
+#nightSpeed{
+font-size:clamp(100px,35vw,260px);
+font-weight:900;
+}
+
+#nightDrive button{
+margin-top:40px;
+background:#151515;
+color:#aaa;
+}
+
+@media(orientation:landscape){
+#dashboard svg{
+max-height:65dvh;
+}
+}
+</style>
+
+<script>
+(function(){
+
+// Убираем музыкальную панель
+document.querySelector('.music')?.remove();
+
+// Укорачиваем стрелку
+const needleLine=$('needle').querySelector('line');
+needleLine.setAttribute('y1','103');
+needleLine.setAttribute('stroke-width','3');
+
+// Автоматический пробег
+const saveTripV8=saveTrip;
+
+saveTrip=function(){
+if(saved)return;
+
+const oldCount=trips.length;
+const oldFirst=trips[0];
+
+saveTripV8();
+
+if(trips[0]!==oldFirst&&saved){
+car.mileage=
+Math.round((Number(car.mileage)+km)*100)/100;
+saveCar();
+}
+};
+
+// Контроль технического обслуживания
+const maintenance=document.createElement('div');
+maintenance.className='card';
+
+maintenance.innerHTML=`
+<h3>🔧 Контроль ТО</h3>
+<small>Интервалы настраиваются индивидуально</small>
+<div id="maintenanceList"></div>
+`;
+
+$('garage').appendChild(maintenance);
+
+let intervals=read('astraIntervals',{
+'Замена масла':7500,
+'Масляный фильтр':7500,
+'Воздушный фильтр':15000,
+'Свечи зажигания':30000,
+'Масло АКПП':60000
+});
+
+const serviceSelect=$('serviceType');
+
+if(!Array.from(serviceSelect.options)
+.some(o=>o.value==='Масло АКПП')){
+serviceSelect.add(new Option('Масло АКПП'));
+}
+
+function renderMaintenance(){
+const list=$('maintenanceList');
+list.replaceChildren();
+
+Object.entries(intervals).forEach(([type,interval])=>{
+
+let last=car.service
+.filter(x=>x.type===type)
+.sort((a,b)=>b.mileage-a.mileage)[0];
+
+let row=document.createElement('div');
+row.className='serviceRow';
+
+let title=document.createElement('b');
+title.textContent=type;
+
+let info=document.createElement('p');
+
+let bar=document.createElement('div');
+bar.className='serviceProgress';
+
+let fill=document.createElement('div');
+bar.appendChild(fill);
+
+if(last){
+let used=Math.max(0,car.mileage-last.mileage);
+let left=interval-used;
+
+fill.style.width=
+Math.min(100,used/interval*100)+'%';
+
+info.textContent=left>0
+?'Осталось '+Math.round(left)+' км'
+:'Требуется обслуживание';
+
+if(left<=0){
+fill.style.background='#ff303d';
+info.style.color='#ff303d';
+}
+}else{
+info.textContent='Нет данных о последнем ТО';
+fill.style.width='0%';
+}
+
+let edit=document.createElement('button');
+edit.textContent='Интервал: '+interval+' км';
+
+edit.onclick=()=>{
+let n=prompt('Интервал обслуживания, км',interval);
+if(n===null)return;
+n=Number(n);
+if(!Number.isFinite(n)||n<=0)return;
+
+intervals[type]=Math.round(n);
+
+if(type==='Замена масла'){
+car.oilInterval=intervals[type];
+saveCar();
+}
+
+write('astraIntervals',intervals);
+renderMaintenance();
+};
+
+row.append(title,info,bar,edit);
+list.appendChild(row);
+});
+}
+
+const renderGarageV8=renderGarage;
+
+renderGarage=function(){
+renderGarageV8();
+intervals['Замена масла']=car.oilInterval;
+renderMaintenance();
+};
+
+renderMaintenance();
+
+// Ночной режим
+const night=document.createElement('div');
+night.id='nightDrive';
+
+night.innerHTML=`
+<small>ASTRA • NIGHT DRIVE</small>
+<div id="nightDemo"></div>
+<div id="nightSpeed">—</div>
+<div>КМ/Ч</div>
+<p id="nightStatus"></p>
+<button id="nightExit">Выйти</button>
+`;
+
+document.body.appendChild(night);
+
+$('nightExit').onclick=()=>{
+document.body.classList.remove('nightDrive');
+};
+
+const nightButton=document.createElement('button');
+nightButton.textContent='☾ Ночной режим';
+nightButton.style.width='100%';
+
+nightButton.onclick=()=>{
+document.body.classList.add('nightDrive');
+};
+
+$('dashboard').appendChild(nightButton);
+
+setInterval(()=>{
+$('nightSpeed').textContent=$('speed').textContent;
+$('nightStatus').textContent=$('status').textContent;
+$('nightDemo').textContent=
+demoTimer!==null?'DEMO • ТЕСТ':'';
+},250);
+
+// Контроль устаревших GPS-данных
+setInterval(()=>{
+if(watch!==null&&lastFix&&
+Date.now()-lastFix>12000){
+prev=null;
+$('accuracy').textContent='—';
+$('heading').textContent='—';
+displaySpeed(null);
+}
+},1000);
+
+// Резервное копирование новых настроек
+if(!backupKeys.includes('astraIntervals')){
+backupKeys.push('astraIntervals');
+}
+
+document.title='ASTRA BLACK V8';
+
+versionLabel.textContent=
+'ASTRA BLACK EDITION • V8.0';
+
+})();
+</script>
+
 </body>
 </html>
