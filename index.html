@@ -2758,6 +2758,14 @@ versionLabel.textContent=
 
 })();
 </script>
-
+<script>
+window.addEventListener('load', () => {
+    setTimeout(() => {
+        if (watch === null && demoTimer === null) {
+            startGPS();
+        }
+    }, 4000);
+});
+</script>
 </body>
 </html>
