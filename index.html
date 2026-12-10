@@ -2862,10 +2862,26 @@ return;
 
 let speed = currentSpeed;
 
+if(!active){
+    started = 0;
+    elapsed = 0;
+    km = 0;
+    max = 0;
+    saved = true;
+
+    indicator.textContent =
+    'AUTO • Ожидание движения';
+
+    indicator.style.color = '#45e88b';
+    indicator.style.borderColor = '#45e88b';
+
+    update();
+}
+
 if(!Number.isFinite(speed)){
-stoppedAt = 0;
-moving = 0;
-return;
+    stoppedAt = 0;
+    moving = 0;
+    return;
 }
 
 if(!active){
