@@ -744,5 +744,503 @@ $('demoBadge').textContent='DEMO • ТЕСТ';
 displaySpeed(null);
 renderHistory();
 </script>
+  
+<style>
+#garage input,#garage select,#garage textarea{
+width:100%;padding:12px;margin:6px 0;
+background:var(--bg);color:var(--fg);
+border:1px solid #8298ae55;border-radius:10px;
+font:inherit
+}
+#garage h3{color:var(--accent)}
+#garage .primary{width:100%;margin-top:8px}
+.garageEntry{
+padding:14px 0;
+border-bottom:1px solid #8298ae33
+}
+.garageEntry strong{color:var(--accent)}
+#roadInfo{
+display:flex;justify-content:space-between;
+align-items:center;padding:12px;
+background:var(--card);border-radius:15px;
+margin:10px 0
+}
+#compass{
+display:inline-block;font-size:30px;
+color:var(--accent);
+transition:transform .5s
+}
+.routeButtons{display:flex;gap:8px;margin:10px 0}
+.routeButtons button{flex:1;font-size:13px}
+#garage .carTitle{
+font-size:24px;font-weight:800;
+color:var(--accent)
+}
+</style>
+
+<script>
+const garage=document.createElement('div');
+garage.id='garage';
+garage.className='page';
+
+garage.innerHTML=`
+<h2>Мой автомобиль</h2>
+
+<div class="card">
+<div class="carTitle">OPEL ASTRA J</div>
+<p>Sports Tourer</p>
+<small>2014 • 1.4 TURBO • AT</small>
+</div>
+
+<div class="stats">
+<div class="tile">
+<small>ПРОБЕГ</small>
+<strong id="carMileage">0</strong>
+<small>км</small>
+</div>
+<div class="tile">
+<small>РАСХОД</small>
+<strong id="fuelAverage">—</strong>
+<small>л/100 км</small>
+</div>
+<div class="tile">
+<small>РАСХОДЫ</small>
+<strong id="carExpenses">0</strong>
+<small>₽</small>
+</div>
+</div>
+
+<div class="card">
+<h3>Пробег автомобиля</h3>
+<input id="mileageInput" type="number"
+min="0" placeholder="Текущий пробег, км">
+<button class="primary" onclick="saveMileage()">
+Сохранить пробег
+</button>
+</div>
+
+<div class="card">
+<h3>⛽ Заправка</h3>
+<input id="fuelKm" type="number"
+min="0" placeholder="Пробег при заправке">
+<input id="fuelLiters" type="number"
+min="0" step="0.01" placeholder="Количество литров">
+<input id="fuelCost" type="number"
+min="0" step="0.01" placeholder="Стоимость, ₽">
+<label>
+<input id="fullTank" type="checkbox"
+style="width:auto"> Полный бак
+</label>
+<button class="primary" onclick="addFuel()">
+Добавить заправку
+</button>
+</div>
+
+<div class="card">
+<h3>🔧 Обслуживание</h3>
+<select id="serviceType">
+<option>Замена масла</option>
+<option>Масляный фильтр</option>
+<option>Воздушный фильтр</option>
+<option>Свечи зажигания</option>
+<option>Тормоза</option>
+<option>Шины</option>
+<option>Ремонт</option>
+<option>Другое</option>
+</select>
+<input id="serviceKm" type="number"
+min="0" placeholder="Пробег">
+<input id="serviceCost" type="number"
+min="0" placeholder="Стоимость, ₽">
+<textarea id="serviceNote"
+placeholder="Комментарий"></textarea>
+<button class="primary" onclick="addService()">
+Добавить запись
+</button>
+</div>
+
+<div class="card">
+<h3>Следующая замена масла</h3>
+<div id="oilReminder">Нет данных</div>
+<small>Интервал обслуживания, км</small>
+<input id="oilInterval" type="number"
+min="1" value="7500">
+<button onclick="saveOilInterval()">
+Сохранить интервал
+</button>
+</div>
+
+<div class="card">
+<h3>Журнал автомобиля</h3>
+<div id="garageLog"></div>
+</div>
+
+<button onclick="exportGarage()">
+Экспорт журнала
+</button>
+`;
+
+document.body.insertBefore(
+garage,document.querySelector('nav'));
+
+const garageNav=document.createElement('button');
+garageNav.id='nav-garage';
+garageNav.innerHTML='<span>🚘</span>Гараж';
+garageNav.onclick=()=>showPage('garage');
+
+document.querySelector('nav').insertBefore(
+garageNav,$('nav-settings'));
+
+let car=read('astraGarage',{
+mileage:0,
+fuel:[],
+service:[],
+oilInterval:7500
+});
+
+function saveCar(){
+if(!write('astraGarage',car)){
+alert('Не удалось сохранить данные');
+}
+renderGarage();
+}
+
+function numberInput(id){
+let raw=$(id).value.trim();
+return raw===''?NaN:Number(raw);
+}
+
+function saveMileage(){
+let n=numberInput('mileageInput');
+if(!Number.isFinite(n)||n<0){
+alert('Укажи корректный пробег');
+return;
+}
+car.mileage=Math.round(n);
+saveCar();
+}
+
+function addFuel(){
+let mileage=numberInput('fuelKm');
+let liters=numberInput('fuelLiters');
+let cost=numberInput('fuelCost');
+
+if(!Number.isFinite(mileage)||mileage<0||
+!Number.isFinite(liters)||liters<=0||
+!Number.isFinite(cost)||cost<0){
+alert('Заполни данные заправки');
+return;
+}
+
+car.fuel.push({
+mileage,liters,cost,
+full:$('fullTank').checked,
+date:new Date().toISOString()
+});
+
+car.mileage=Math.max(car.mileage,mileage);
+
+['fuelKm','fuelLiters','fuelCost'].forEach(
+id=>$(id).value='');
+
+$('fullTank').checked=false;
+saveCar();
+}
+
+function addService(){
+let mileage=numberInput('serviceKm');
+let cost=numberInput('serviceCost');
+
+if(!Number.isFinite(mileage)||mileage<0||
+!Number.isFinite(cost)||cost<0){
+alert('Укажи пробег и стоимость');
+return;
+}
+
+car.service.push({
+type:$('serviceType').value,
+mileage,cost,
+note:$('serviceNote').value,
+date:new Date().toISOString()
+});
+
+car.mileage=Math.max(car.mileage,mileage);
+
+['serviceKm','serviceCost','serviceNote'].forEach(
+id=>$(id).value='');
+
+saveCar();
+}
+
+function saveOilInterval(){
+let n=numberInput('oilInterval');
+if(!Number.isFinite(n)||n<=0){
+alert('Укажи интервал');
+return;
+}
+car.oilInterval=Math.round(n);
+saveCar();
+}
+
+function renderGarage(){
+$('carMileage').textContent=car.mileage;
+$('mileageInput').value=car.mileage;
+$('oilInterval').value=car.oilInterval;
+
+let expenses=[...car.fuel,...car.service]
+.reduce((s,x)=>s+Number(x.cost||0),0);
+
+$('carExpenses').textContent=
+Math.round(expenses).toLocaleString('ru-RU');
+
+let fuel=[...car.fuel].sort(
+(a,b)=>a.mileage-b.mileage);
+
+let first=-1,last=-1;
+
+fuel.forEach((f,i)=>{
+if(f.full){
+if(first===-1)first=i;
+last=i;
+}
+});
+
+let consumption=null;
+
+if(first>=0&&last>first){
+let distance=fuel[last].mileage-fuel[first].mileage;
+let liters=fuel.slice(first+1,last+1)
+.reduce((s,f)=>s+f.liters,0);
+
+if(distance>0)consumption=liters/distance*100;
+}
+
+$('fuelAverage').textContent=
+consumption===null?'—':consumption.toFixed(1);
+
+let oil=car.service
+.filter(x=>x.type==='Замена масла')
+.sort((a,b)=>b.mileage-a.mileage)[0];
+
+if(oil){
+let remaining=oil.mileage+
+car.oilInterval-car.mileage;
+
+$('oilReminder').textContent=remaining>0
+?'Осталось '+remaining+' км'
+:'Пора заменить масло';
+
+$('oilReminder').style.color=remaining<=0
+?'#ff4545':'var(--accent)';
+}else{
+$('oilReminder').textContent=
+'Добавь последнюю замену масла';
+}
+
+let entries=[
+...car.fuel.map(x=>({
+...x,type:'Заправка',
+note:x.liters+' л'
+})),
+...car.service
+].sort((a,b)=>new Date(b.date)-new Date(a.date));
+
+$('garageLog').replaceChildren();
+
+if(!entries.length){
+$('garageLog').textContent='Записей пока нет';
+}
+
+entries.forEach(x=>{
+let d=document.createElement('div');
+d.className='garageEntry';
+
+let title=document.createElement('strong');
+title.textContent=x.type+' • '+x.cost+' ₽';
+
+let info=document.createElement('p');
+info.textContent=
+new Date(x.date).toLocaleDateString('ru-RU')+
+' • '+x.mileage+' км';
+
+let note=document.createElement('small');
+note.textContent=x.note||'';
+
+d.append(title,info,note);
+$('garageLog').appendChild(d);
+});
+}
+
+function exportGarage(){
+let blob=new Blob(
+[JSON.stringify(car,null,2)],
+{type:'application/json'});
+
+let url=URL.createObjectURL(blob);
+let a=document.createElement('a');
+a.href=url;
+a.download='astra-garage.json';
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
+renderGarage();
+
+const roadInfo=document.createElement('div');
+roadInfo.id='roadInfo';
+roadInfo.innerHTML=`
+<div>
+<small>НАПРАВЛЕНИЕ</small><br>
+<span id="compass">↑</span>
+<strong id="roadHeading">—</strong>
+</div>
+<div style="text-align:right">
+<small>НА УЛИЦЕ</small>
+<h3 id="outsideTemp">— °C</h3>
+</div>
+`;
+
+document.querySelector('.music')
+.before(roadInfo);
+
+const routes=document.createElement('div');
+routes.className='routeButtons';
+
+routes.innerHTML=`
+<button onclick="openNavigator()">🗺 Навигатор</button>
+<button onclick="openRoute('home')">⌂ Домой</button>
+<button onclick="openRoute('work')">▣ Работа</button>
+`;
+
+roadInfo.after(routes);
+
+const routeSettings=document.createElement('div');
+routeSettings.className='card';
+
+routeSettings.innerHTML=`
+<h3>Быстрые маршруты</h3>
+<div class="setting">
+Дом
+<input id="homeAddress" type="text"
+style="width:65%;padding:10px"
+placeholder="Адрес дома">
+</div>
+<div class="setting">
+Работа
+<input id="workAddress" type="text"
+style="width:65%;padding:10px"
+placeholder="Адрес работы">
+</div>
+<button class="primary" onclick="saveRoutes()">
+Сохранить адреса
+</button>
+`;
+
+$('settings').appendChild(routeSettings);
+
+let addresses=read('astraAddresses',{
+home:'',work:''
+});
+
+$('homeAddress').value=addresses.home;
+$('workAddress').value=addresses.work;
+
+function saveRoutes(){
+addresses={
+home:$('homeAddress').value.trim(),
+work:$('workAddress').value.trim()
+};
+
+alert(write('astraAddresses',addresses)
+?'Адреса сохранены'
+:'Ошибка сохранения');
+}
+
+function openNavigator(){
+location.href='https://yandex.ru/maps/';
+}
+
+function openRoute(type){
+let address=addresses[type];
+
+if(!address){
+showPage('settings');
+alert('Сначала сохрани адрес');
+return;
+}
+
+location.href=
+'https://yandex.ru/maps/?mode=routes&rtt=auto&rtext=~'+
+encodeURIComponent(address);
+}
+
+let weatherUpdated=0;
+
+async function updateWeather(){
+if(!prev||watch===null||demoTimer!==null)return;
+if(Date.now()-lastFix>15000)return;
+if(Date.now()-weatherUpdated<600000)return;
+
+weatherUpdated=Date.now();
+
+let lat=prev.coords.latitude.toFixed(2);
+let lon=prev.coords.longitude.toFixed(2);
+
+try{
+let response=await fetch(
+'https://api.open-meteo.com/v1/forecast?latitude='+
+lat+'&longitude='+lon+
+'&current=temperature_2m');
+
+if(!response.ok)throw Error();
+
+let data=await response.json();
+let temp=data.current.temperature_2m;
+
+if(Number.isFinite(temp)){
+$('outsideTemp').textContent=
+(temp>0?'+':'')+Math.round(temp)+' °C';
+}
+}catch(e){
+$('outsideTemp').textContent='Нет данных';
+}
+}
+
+setInterval(()=>{
+if(watch!==null&&prev&&
+Date.now()-lastFix<12000&&
+Number.isFinite(prev.coords.heading)){
+
+let h=prev.coords.heading;
+$('compass').style.transform=
+'rotate('+h+'deg)';
+
+$('roadHeading').textContent=
+$('heading').textContent;
+}else{
+$('roadHeading').textContent='—';
+$('compass').style.transform='none';
+}
+
+updateWeather();
+},3000);
+
+document.addEventListener('visibilitychange',async()=>{
+if(document.visibilityState==='visible'&&
+watch!==null&&navigator.wakeLock&&
+(!wakeLock||wakeLock.released)){
+try{
+wakeLock=await navigator.wakeLock.request('screen');
+}catch(e){}
+}
+});
+
+const versionLabel=$('settings').querySelector('p small');
+if(versionLabel){
+versionLabel.textContent=
+'ASTRA HUD PRO • ULTIMATE V5.0';
+}
+</script>
+
 </body>
 </html>
