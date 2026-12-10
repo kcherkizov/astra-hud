@@ -5,57 +5,77 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#080d16">
 <title>ASTRA HUD PRO</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#080d16;color:white;font-family:-apple-system,sans-serif;text-align:center;padding:24px 15px}
-header{color:#64b5ff;letter-spacing:3px;font-weight:bold}
+:root{--blue:#389cff;--bg:#080d16;--tile:#111e2e;--fg:#fff}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,sans-serif;text-align:center;padding:max(25px,env(safe-area-inset-top)) 14px 25px}
+body.day{--bg:#e5edf5;--tile:#fff;--fg:#14253a}
+header{color:var(--blue);font-weight:800;letter-spacing:3px}
 small{color:#8298ae}
-svg{width:100%;max-width:380px}
-#speed{font-size:76px;font-weight:bold;fill:white}
+svg{width:100%;max-width:390px}
+#speed{font-size:70px;font-weight:800;fill:var(--fg)}
 #arc{transition:stroke-dasharray .4s}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
-.tile{background:#101d2c;border-radius:15px;padding:15px 5px}
-.tile strong{display:block;font-size:23px;margin-top:8px}
-button{background:#152b43;color:white;border:1px solid #305b82;border-radius:12px;padding:14px;margin:5px;font-size:16px}
+#needle{transition:transform .4s}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.tile{background:var(--tile);padding:13px 4px;border-radius:16px}
+.tile strong{display:block;font-size:23px;margin-top:7px}
+button{border:1px solid #315b85;background:#152b43;color:white;padding:13px;border-radius:12px;margin:4px;font-size:15px}
 .primary{background:#1769ac}
-label{display:block;margin:15px;color:#91a8bd}
-input{accent-color:#319bff}
-input[type=number]{background:#152b43;color:white;width:75px;padding:8px;border:0;border-radius:8px}
-#status{color:#91a8bd;font-size:13px}
-.hud{background:black}
-.hud #panel{transform:scaleX(-1)}
-.hud .stats,.hud header{display:none}
-.hud #controls{opacity:.4}
+label{display:block;margin:12px;color:#8298ae}
+input,select{accent-color:#389cff}
+input[type=number],select{background:#152b43;color:white;border:0;padding:9px;border-radius:8px}
+input[type=number]{width:70px}
+#status{font-size:12px;color:#8298ae}
+#exitHUD{display:none}
+body.hud{--bg:#000;--fg:#fff}
+.hud #gauge{transform:scaleX(-1)}
+.hud header,.hud #status,.hud .stats,.hud #controls,.hud #history,.hud footer{display:none}
+.hud #exitHUD{display:block;margin:auto;opacity:.35}
+.hud svg{max-width:90vw;height:78dvh}
 .warning #speed{fill:#ff4545}
-#splash{position:fixed;inset:0;background:#080d16;display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:10;animation:hide .5s 1.5s forwards}
-#splash b{font-size:65px;font-style:italic;color:#319bff}
+#history{background:var(--tile);border-radius:16px;margin-top:15px;padding:12px}
+.trip{padding:12px;border-bottom:1px solid #294059;font-size:14px}
+#splash{position:fixed;inset:0;background:#080d16;display:grid;place-content:center;z-index:10;animation:hide .5s 1.5s forwards;color:white}
+#splash b{font-size:75px;font-style:italic;color:#389cff}
 @keyframes hide{to{opacity:0;visibility:hidden}}
+@media(orientation:landscape){
+#dashboard{display:grid;grid-template-columns:1fr 1fr;align-items:center}
+svg{max-height:65dvh}
+.hud #dashboard{display:block}
+.hud svg{max-height:80dvh}
+}
 </style>
 </head>
 <body>
 
 <div id="splash">
 <b>OPC</b>
-<p>ASTRA HUD PRO</p>
+<p>ASTRA PERFORMANCE</p>
 </div>
 
 <header>ASTRA HUD PRO</header>
 <p id="status">GPS OFFLINE</p>
 
-<div id="panel">
-<svg viewBox="0 0 320 235">
-<path d="M60 180 A115 115 0 1 1 260 180"
-fill="none" stroke="#203247" stroke-width="11" stroke-linecap="round"/>
-<path id="arc" d="M60 180 A115 115 0 1 1 260 180"
+<div id="dashboard">
+<div id="gauge">
+<svg viewBox="0 0 320 270">
+<path d="M70 220 A120 120 0 1 1 250 220"
+fill="none" stroke="#24374c" stroke-width="9"/>
+<path id="arc" d="M70 220 A120 120 0 1 1 250 220"
 pathLength="100" stroke-dasharray="0 100"
-fill="none" stroke="#319bff" stroke-width="11" stroke-linecap="round"/>
-<text id="speed" x="160" y="145" text-anchor="middle">—</text>
-<text x="160" y="170" fill="#91a8bd" text-anchor="middle" letter-spacing="3">КМ/Ч</text>
-<text x="160" y="210" fill="#319bff" font-size="25" font-weight="bold" font-style="italic" text-anchor="middle">OPC</text>
+fill="none" stroke="#389cff" stroke-width="9"/>
+<g id="ticks"></g>
+<g id="needle">
+<line x1="160" y1="135" x2="160" y2="25" stroke="#389cff" stroke-width="3" stroke-linecap="round"/>
+</g>
+<rect x="91" y="96" width="138" height="100" rx="18" fill="var(--bg)"/>
+<text id="speed" x="160" y="155" text-anchor="middle">—</text>
+<text x="160" y="180" text-anchor="middle" fill="#8298ae" font-size="13">КМ/Ч</text>
+<text x="160" y="240" text-anchor="middle" fill="#389cff" font-size="26" font-weight="bold" font-style="italic">OPC</text>
 </svg>
+</div>
 
 <div class="stats">
 <div class="tile"><small>ПОЕЗДКА</small><strong id="distance">0.0</strong><small>км</small></div>
@@ -67,75 +87,157 @@ fill="none" stroke="#319bff" stroke-width="11" stroke-linecap="round"/>
 </div>
 </div>
 
-<div id="controls">
-<button class="primary" onclick="startGPS()">▶ Старт GPS</button>
-<button onclick="stopGPS()">■ Стоп</button>
-<button onclick="document.body.classList.toggle('hud')">◈ HUD</button>
-<button onclick="resetTrip()">Сброс</button>
+<button id="exitHUD" onclick="toggleHUD()">Выйти из HUD</button>
 
-<label>Лимит скорости
+<div id="controls">
+<p>
+<button class="primary" onclick="startGPS()">▶ Старт</button>
+<button onclick="stopGPS()">■ Стоп</button>
+<button onclick="toggleHUD()">◈ HUD</button>
+<button onclick="resetTrip()">Сброс</button>
+</p>
+
+<label>Лимит
 <input id="limit" type="number" value="90" min="1" max="250"> км/ч
 </label>
 
-<label>Яркость панели
-<input type="range" min="20" max="100" value="100"
-oninput="document.getElementById('panel').style.opacity=this.value/100">
+<label>Звуковое предупреждение
+<input id="sound" type="checkbox" checked>
 </label>
 
-<button onclick="location.href='https://music.yandex.ru/'">
-♫ Яндекс Музыка
-</button>
+<label>Яркость
+<input type="range" min="20" max="100" value="100"
+oninput="$('gauge').style.opacity=this.value/100">
+</label>
+
+<label>Оформление
+<select id="theme" onchange="applyTheme()">
+<option value="auto">Автоматическое</option>
+<option value="night">Ночное</option>
+<option value="day">Дневное</option>
+</select>
+</label>
+
+<button onclick="location.href='https://music.yandex.ru/'">♫ Яндекс Музыка</button>
+<button onclick="toggleHistory()">История поездок</button>
 </div>
 
-<p><small>OPC EDITION • V1.0</small></p>
+<div id="history" hidden>
+<h3>История поездок</h3>
+<div id="trips"></div>
+<button onclick="clearHistory()">Очистить историю</button>
+</div>
+
+<footer><p><small>OPC PERFORMANCE • V2.0</small></p></footer>
 
 <script>
 const $=id=>document.getElementById(id);
+const ns='http://www.w3.org/2000/svg';
+
+for(let i=0;i<=48;i++){
+let a=(138.6+i*262.8/48)*Math.PI/180;
+let major=i%8===0;
+let line=document.createElementNS(ns,'line');
+let r=major?101:107;
+line.setAttribute('x1',160+113*Math.cos(a));
+line.setAttribute('y1',140+113*Math.sin(a));
+line.setAttribute('x2',160+r*Math.cos(a));
+line.setAttribute('y2',140+r*Math.sin(a));
+line.setAttribute('stroke',major?'#389cff':'#63788d');
+line.setAttribute('stroke-width',major?2.5:1);
+$('ticks').appendChild(line);
+
+if(major){
+let t=document.createElementNS(ns,'text');
+t.setAttribute('x',160+87*Math.cos(a));
+t.setAttribute('y',144+87*Math.sin(a));
+t.setAttribute('fill','#8298ae');
+t.setAttribute('font-size','10');
+t.setAttribute('text-anchor','middle');
+t.textContent=i*5;
+$('ticks').appendChild(t);
+}
+}
+
 let watch=null,previous=null,distance=0,maximum=0;
 let started=0,elapsed=0,lastFix=0,wakeLock=null;
+let audio=null,lastBeep=0,saved=false;
+let trips=[];
+
+try{
+trips=JSON.parse(localStorage.getItem('astraTrips')||'[]');
+}catch(e){}
 
 function seconds(){
 return Math.floor((elapsed+(started?Date.now()-started:0))/1000);
 }
 
+function formatTime(s){
+return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+}
+
 function update(){
 let s=seconds();
-$('time').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+$('time').textContent=formatTime(s);
 $('distance').textContent=distance.toFixed(1);
 $('maximum').textContent=Math.round(maximum);
 $('average').textContent=s?Math.round(distance*3600/s):0;
 }
 
-function clearSpeed(){
-$('speed').textContent='—';
-$('arc').setAttribute('stroke-dasharray','0 100');
-document.body.classList.remove('warning');
+function displaySpeed(v){
+$('speed').textContent=v===null?'—':Math.round(v);
+let ratio=Math.min(1,Math.max(0,(v||0)/240));
+$('arc').setAttribute('stroke-dasharray',ratio*100+' 100');
+$('needle').setAttribute('transform','rotate('+(-131.4+ratio*262.8)+' 160 140)');
+document.body.classList.toggle('warning',v!==null&&v>Number($('limit').value));
+}
+
+function beep(){
+if(!$('sound').checked||!audio||Date.now()-lastBeep<5000)return;
+lastBeep=Date.now();
+try{
+let o=audio.createOscillator();
+let g=audio.createGain();
+o.connect(g);
+g.connect(audio.destination);
+o.frequency.value=880;
+g.gain.value=.08;
+o.start();
+o.stop(audio.currentTime+.25);
+}catch(e){}
 }
 
 function getDistance(a,b){
 const r=Math.PI/180;
-const dlat=(b.latitude-a.latitude)*r;
-const dlon=(b.longitude-a.longitude)*r;
-const h=Math.sin(dlat/2)**2+
-Math.cos(a.latitude*r)*Math.cos(b.latitude*r)*Math.sin(dlon/2)**2;
+const x=(b.latitude-a.latitude)*r;
+const y=(b.longitude-a.longitude)*r;
+const h=Math.sin(x/2)**2+
+Math.cos(a.latitude*r)*Math.cos(b.latitude*r)*Math.sin(y/2)**2;
 return 12742*Math.asin(Math.sqrt(Math.min(1,h)));
 }
 
 async function startGPS(){
 if(watch!==null)return;
+if(saved)resetTrip();
+try{
+const A=window.AudioContext||window.webkitAudioContext;
+if(A){audio=audio||new A();audio.resume();}
+}catch(e){}
+
 if(!navigator.geolocation){
 $('status').textContent='GPS недоступен';
 return;
 }
-$('status').textContent='Поиск спутников...';
+
+$('status').textContent='Поиск GPS...';
 
 watch=navigator.geolocation.watchPosition(p=>{
 const c=p.coords;
 
 if(c.accuracy>50){
 previous=null;
-clearSpeed();
-$('status').textContent='Слабый сигнал GPS';
+displaySpeed(null);
+$('status').textContent='Слабый GPS';
 return;
 }
 
@@ -144,6 +246,7 @@ let v=c.speed===null?null:Math.max(0,c.speed*3.6);
 if(previous){
 let dt=(p.timestamp-previous.timestamp)/1000;
 let d=getDistance(previous.coords,c);
+
 if(dt>0&&dt<20&&d/dt*3600<250){
 if(v===null&&d*1000>Math.max(c.accuracy,previous.coords.accuracy)){
 v=d/dt*3600;
@@ -156,26 +259,27 @@ previous=p;
 lastFix=Date.now();
 if(!started)started=lastFix;
 
-$('speed').textContent=v===null?'—':Math.round(v);
-$('arc').setAttribute('stroke-dasharray',Math.min(100,(v||0)/2.4)+' 100');
-
-if(v!==null)maximum=Math.max(maximum,v);
+displaySpeed(v);
+if(v!==null){
+maximum=Math.max(maximum,v);
+if(v>Number($('limit').value))beep();
+}
 
 $('accuracy').textContent=Math.round(c.accuracy)+'м';
 $('status').textContent='● GPS ONLINE';
-
 $('heading').textContent=c.heading===null?'—':
 ['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'][Math.round(c.heading/45)%8];
-
-document.body.classList.toggle('warning',
-v!==null&&v>Number($('limit').value));
-
 update();
+
 },e=>{
 previous=null;
-clearSpeed();
-$('status').textContent=e.code===1?'Разреши геолокацию':'GPS недоступен';
-if(e.code===1)stopGPS();
+displaySpeed(null);
+if(e.code===1){
+stopGPS();
+$('status').textContent='Разреши геолокацию';
+}else{
+$('status').textContent='GPS недоступен';
+}
 },{enableHighAccuracy:true,maximumAge:0,timeout:15000});
 
 try{
@@ -190,9 +294,10 @@ if(started)elapsed+=Date.now()-started;
 started=0;
 previous=null;
 lastFix=0;
-clearSpeed();
+displaySpeed(null);
 $('status').textContent='GPS OFFLINE';
 if(wakeLock)wakeLock.release();
+if(seconds()>10&&!saved)saveTrip();
 update();
 }
 
@@ -202,16 +307,76 @@ maximum=0;
 elapsed=0;
 started=watch!==null?Date.now():0;
 previous=null;
+saved=false;
 update();
+}
+
+function saveTrip(){
+trips.unshift({
+date:new Date().toLocaleString('ru-RU'),
+km:distance.toFixed(2),
+time:formatTime(seconds()),
+max:Math.round(maximum),
+avg:Math.round(distance*3600/seconds())
+});
+trips=trips.slice(0,100);
+saved=true;
+try{
+localStorage.setItem('astraTrips',JSON.stringify(trips));
+}catch(e){
+$('status').textContent='История не сохранена';
+}
+renderHistory();
+}
+
+function renderHistory(){
+$('trips').replaceChildren();
+if(!trips.length){
+$('trips').textContent='Поездок пока нет';
+return;
+}
+trips.forEach(t=>{
+let div=document.createElement('div');
+div.className='trip';
+div.textContent=t.date+' | '+t.km+' км | '+t.time+' | Макс. '+t.max+' км/ч';
+$('trips').appendChild(div);
+});
+}
+
+function toggleHistory(){
+$('history').hidden=!$('history').hidden;
+renderHistory();
+}
+
+function clearHistory(){
+if(!confirm('Удалить историю поездок?'))return;
+trips=[];
+try{localStorage.removeItem('astraTrips')}catch(e){}
+renderHistory();
+}
+
+function toggleHUD(){
+document.body.classList.toggle('hud');
+}
+
+function applyTheme(){
+let h=new Date().getHours();
+let mode=$('theme').value;
+document.body.classList.toggle('day',
+mode==='day'||(mode==='auto'&&h>=7&&h<19));
 }
 
 setInterval(()=>{
 update();
+applyTheme();
 if(watch!==null&&lastFix&&Date.now()-lastFix>12000){
-clearSpeed();
-$('status').textContent='Ожидание сигнала GPS';
+displaySpeed(null);
+$('status').textContent='Ожидание GPS';
 }
 },1000);
+
+applyTheme();
+displaySpeed(null);
 </script>
 </body>
 </html>
