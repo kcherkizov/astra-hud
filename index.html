@@ -1666,5 +1666,143 @@ versionLabel.textContent=
 }
 </script>
 
+<style>
+:root{
+--accent:#ff303d!important;
+--bg:#050608!important;
+--card:#101318!important;
+}
+
+body{
+background:radial-gradient(
+ellipse at top,#19191f,#050608 70%)!important;
+}
+
+.brand{
+font-weight:900;
+font-style:italic;
+text-shadow:0 0 15px #ff303d66;
+}
+
+header{
+border-bottom:1px solid #ff303d55;
+}
+
+.tile,.card,#roadInfo,.music{
+background:linear-gradient(
+145deg,#171b21,#080a0d)!important;
+border:1px solid #ffffff20;
+border-radius:16px;
+box-shadow:inset 0 1px 0 #ffffff09;
+}
+
+#dashboard svg{
+max-height:29dvh;
+}
+
+#dashboard svg rect{
+fill:transparent!important;
+}
+
+#speed{
+font-weight:900;
+font-style:italic;
+filter:drop-shadow(0 0 8px #ffffff22);
+}
+
+#arc,#needle{
+filter:drop-shadow(0 0 7px #ff303d);
+transition:all .25s ease-out;
+}
+
+.primary{
+background:linear-gradient(
+180deg,#ff4853,#bc0714)!important;
+color:white!important;
+box-shadow:0 0 16px #ff303d44;
+border:1px solid #ff626a;
+}
+
+#dashboard .tile{
+padding:8px 4px!important;
+}
+
+#dashboard .tile strong{
+font-size:21px;
+margin:3px 0;
+}
+
+#roadInfo{
+padding:8px 12px;
+margin:6px 0;
+}
+
+#outsideTemp{
+margin:4px 0;
+}
+
+.routeButtons{
+margin:6px 0;
+}
+
+.routeButtons button{
+font-size:12px;
+padding:10px 4px;
+}
+
+.music{
+padding:10px!important;
+margin:6px 0!important;
+}
+
+nav{
+background:#090b10f5!important;
+border-top:1px solid #ff303d88;
+box-shadow:0 -4px 20px #ff303d15;
+}
+
+nav button.active{
+color:#ff303d!important;
+}
+
+nav button.active svg{
+filter:drop-shadow(0 0 5px #ff303d);
+}
+
+.blackHero{
+background:linear-gradient(
+145deg,#1b1015,#050608);
+border-color:#ff303d55;
+}
+
+button:active{
+transform:scale(.97);
+}
+
+button{
+transition:transform .15s;
+}
+
+#splash{
+background:#050608!important;
+color:white;
+}
+
+#splash b{
+font-style:italic;
+text-shadow:0 0 25px #ff303d88;
+}
+</style>
+
+<script>
+document.title='ASTRA PERFORMANCE';
+
+if(typeof versionLabel!=='undefined'
+&&versionLabel){
+versionLabel.textContent=
+'ASTRA BLACK EDITION • V6.1';
+}
+</script>
+
 </body>
 </html>
